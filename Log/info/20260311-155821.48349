@@ -1,0 +1,6 @@
+Log file created at: 2026/03/11 15:58:21
+Running on machine: len-ThinkPad-T14s-Gen-4
+Log line format: [IWEF]mmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I0311 15:58:21.792572 48349 main.cpp:200] [MAIN] 生产者线程启动!
+I0311 15:58:21.804282 48349 main.cpp:202] [MAIN] 消费者线程启动!
+I0311 15:58:21.804383 48349 main.cpp:204] [MAIN] 处理器线程启动!

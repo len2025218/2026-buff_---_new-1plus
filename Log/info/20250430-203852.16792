@@ -1,0 +1,5 @@
+Log file created at: 2025/04/30 20:38:52
+Running on machine: partner
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250430 20:38:52.648056 16792 main.cpp:382] [MAIN] task_producer start!

@@ -1,0 +1,8 @@
+Log file created at: 2025/04/18 20:24:25
+Running on machine: partner
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250418 20:24:25.380417 11562 main.cpp:187] [MAIN] task_producer start!
+I20250418 20:24:25.380632 11562 main.cpp:189] [MAIN] task_consumer start!
+I20250418 20:24:25.380688 11562 main.cpp:191] [MAIN] task_consumer start!
+F20250418 20:24:25.633592 11565 problem_impl.cc:552] Parameter block not found: 0x7f26308cbb60. You must add the parameter block to the problem before you can set a lower bound on one of its components.

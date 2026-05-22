@@ -1,0 +1,31 @@
+Log file created at: 2025/04/30 20:50:00
+Running on machine: partner
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250430 20:50:00.299928 18628 main.cpp:382] [MAIN] task_producer start!
+I20250430 20:50:00.300174 18628 main.cpp:384] [MAIN] task_consumer start!
+I20250430 20:50:00.300266 18628 main.cpp:386] [MAIN] task_consumer start!
+I20250430 20:50:00.305917 18628 main.cpp:389] [MAIN] data_sender start!
+I20250430 20:50:00.305964 18628 main.cpp:391] [MAIN] data_receiver start!
+E20250430 21:12:36.830869 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:37.831223 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:38.831403 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:39.831564 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:40.831743 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:41.831902 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:42.832087 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:43.832257 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:44.832473 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:45.832635 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:46.832808 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:47.832985 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:48.833129 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:49.833287 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:12:50.833479 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:23:43.002203 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:23:44.002507 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:23:45.002754 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:23:46.003034 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:23:47.003306 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:23:48.003599 18638 serialport.cpp:23] [SERIAL]serial port not found
+E20250430 21:24:16.589447 18638 serialport.cpp:23] [SERIAL]serial port not found

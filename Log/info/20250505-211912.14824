@@ -1,0 +1,10 @@
+Log file created at: 2025/05/05 21:19:12
+Running on machine: partner
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250505 21:19:12.162933 14824 main.cpp:385] [MAIN] task_producer start!
+I20250505 21:19:12.163167 14824 main.cpp:387] [MAIN] task_consumer start!
+I20250505 21:19:12.163236 14824 main.cpp:389] [MAIN] task_consumer start!
+I20250505 21:19:12.170310 14824 main.cpp:392] [MAIN] data_sender start!
+I20250505 21:19:12.170365 14824 main.cpp:394] [MAIN] data_receiver start!
+E20250505 21:27:38.679064 14834 serialport.cpp:23] [SERIAL]serial port not found

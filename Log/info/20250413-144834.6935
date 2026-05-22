@@ -1,0 +1,5 @@
+Log file created at: 2025/04/13 14:48:34
+Running on machine: sunflower-XiaoXinPro-16-ARP8
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250413 14:48:34.837018  6935 main.cpp:185] [MAIN] task_producer start!

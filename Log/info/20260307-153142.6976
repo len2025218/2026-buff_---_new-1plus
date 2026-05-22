@@ -1,0 +1,4 @@
+Log file created at: 2026/03/07 15:31:42
+Running on machine: len-ThinkPad-T14s-Gen-4
+Log line format: [IWEF]mmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I0307 15:31:42.958456  6976 main.cpp:191] [MAIN] task_producer start!

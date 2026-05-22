@@ -1,0 +1,3 @@
+/home/len/2026 buff_多线程_new 1plus/build/CMakeFiles/armor.dir
+/home/len/2026 buff_多线程_new 1plus/build/CMakeFiles/edit_cache.dir
+/home/len/2026 buff_多线程_new 1plus/build/CMakeFiles/rebuild_cache.dir

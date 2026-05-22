@@ -1,0 +1,10 @@
+Log file created at: 2025/04/12 21:04:25
+Running on machine: sunflower-XiaoXinPro-16-ARP8
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250412 21:04:25.561455  8432 main.cpp:173] [MAIN] task_producer start!
+I20250412 21:04:25.561918  8432 main.cpp:175] [MAIN] task_consumer start!
+I20250412 21:04:25.562017  8432 main.cpp:177] [MAIN] task_consumer start!
+I20250412 21:04:25.574891  8432 main.cpp:180] [MAIN] data_sender start!
+I20250412 21:04:25.574959  8432 main.cpp:182] [MAIN] data_receiver start!
+E20250412 21:07:47.068734  8442 serialport.cpp:23] [SERIAL]serial port not found

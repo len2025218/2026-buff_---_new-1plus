@@ -1,0 +1,29 @@
+Log file created at: 2025/04/12 17:39:00
+Running on machine: sunflower-XiaoXinPro-16-ARP8
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20250412 17:39:00.362974 34506 main.cpp:173] [MAIN] task_producer start!
+I20250412 17:39:00.363217 34506 main.cpp:175] [MAIN] task_consumer start!
+I20250412 17:39:00.363309 34506 main.cpp:177] [MAIN] task_consumer start!
+E20250412 17:39:00.363358 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:01.363612 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:02.363793 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:03.363986 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:04.364230 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:05.364472 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:06.364658 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:07.364832 34506 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:08.365003 34506 serialport.cpp:23] [SERIAL]serial port not found
+I20250412 17:39:09.379309 34506 main.cpp:180] [MAIN] data_sender start!
+I20250412 17:39:09.379384 34506 main.cpp:182] [MAIN] data_receiver start!
+E20250412 17:39:20.918964 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:21.919147 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:22.919363 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:23.919543 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:24.919739 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:25.919975 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:26.920254 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:27.920485 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:28.920709 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:29.920938 34602 serialport.cpp:23] [SERIAL]serial port not found
+E20250412 17:39:30.921195 34602 serialport.cpp:23] [SERIAL]serial port not found
