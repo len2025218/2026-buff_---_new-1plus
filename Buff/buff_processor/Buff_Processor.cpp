@@ -257,14 +257,14 @@ namespace buff_processor
             }
         }
 
-        // 步骤6：只对主目标进行处理
+        // 步骤6：只对主目标算转速和预测
         if (primary_target_id_ != -1)
         {
             for (const auto& tracker : target_trackers_)
             {
                 if (tracker.id == primary_target_id_)
                 {
-                    // 绘制主目标边框：优先匹配实时检测，否则用缓存顶点
+                    // 绘制主目标边框
                     bool drawn = false;
                     for (const auto& obj : buffdata.objects)
                     {
@@ -284,7 +284,6 @@ namespace buff_processor
                             break;
                         }
                     }
-                    // 未匹配到实时检测时用缓存顶点（跟踪器最后匹配到的位置）
                     if (!drawn)
                     {
                         cv::Scalar color = (tracker.cls == 0) ? cv::Scalar{0, 255, 0} : cv::Scalar{255, 255, 255};
@@ -296,8 +295,20 @@ namespace buff_processor
                     pnp_result = tracker.full_pnp_info;
                     center_xyz_ = tracker.position_3d;
 
-                    // 计算转速
-                    calculateSpinSpeed(now, tracker.rotation, buffdata);
+                    // 计算主目标转速
+                    double raw = calculateSpinSpeed(now, tracker.rotation, tracker.position_3d);
+                    if (raw != 0.0)
+                    {
+                        double max_delta = 0.3, clamped = raw;
+                        if (speed_[0] != 0.0)
+                        {
+                            if (raw > speed_[0] + max_delta) clamped = speed_[0] + max_delta;
+                            else if (raw < speed_[0] - max_delta) clamped = speed_[0] - max_delta;
+                        }
+                        speed_[0] = speed_[0] * 0.9 + clamped * 0.1;
+                    }
+                    std::cout << "[INFO] 主目标转速: " << std::fixed << std::setprecision(2)
+                              << speed_[0] << " rad/s (" << speed_[0] * 180 / M_PI << " deg/s)" << std::endl;
                     break;
                 }
             }
@@ -498,99 +509,35 @@ namespace buff_processor
         }
     }
 
-    void BuffProcessor::calculateSpinSpeed(uint64_t now, const Eigen::Matrix3d &current_rotation, BuffTaskData &buffdata)
+    double BuffProcessor::calculateSpinSpeed(uint64_t now, const Eigen::Matrix3d &current_rotation, const Eigen::Vector3d &position)
     {
-        Eigen::Vector3d center_xyz = center_xyz_;
-
-        // 第一次运行时tracker_为空，直接返回并添加当前姿态
         if (tracker_.empty())
         {
-            std::cout << "首次运行，添加初始姿态到历史" << std::endl;
             TrackedFan tracked_fan;
             tracked_fan.timestamp = now;
             tracked_fan.rotation = current_rotation;
             tracker_.push_back(tracked_fan);
-            speed_[0] = 0.0;
-            return;
+            return 0.0;
         }
 
-        // 固定时间窗口：目标250ms，最小150ms，最大500ms
-        const uint64_t TARGET_DT = 250000000;  // 250ms
-        const uint64_t MIN_DT    = 150000000;  // 150ms
-        const uint64_t MAX_DT    = 500000000;  // 500ms
+        // 直接用最近一帧计算转速
+        TrackedFan &last = tracker_.back();
+        uint64_t delta_t = now - last.timestamp;
+        if (delta_t == 0) return 0.0;
 
-        int best_k = -1;
-        uint64_t best_dt_diff = UINT64_MAX;
-        double best_speed = 0.0;
+        Eigen::Matrix3d relative_rot = last.rotation.transpose() * current_rotation;
+        Eigen::AngleAxisd angle_axisd(relative_rot);
+        auto rotate_axis_world = current_rotation * angle_axisd.axis();
+        int sign = (position.dot(rotate_axis_world) > 0) ? -1 : 1;
+        double speed = sign * (angle_axisd.angle()) / (delta_t / 1e9);
 
-        for (unsigned int k = 0; k < tracker_.size(); k++)
-        {
-            TrackedFan &historical_fan = tracker_[k];
-            uint64_t delta_t = now - historical_fan.timestamp;
+        if (abs(speed) > dictionary["buff_max_v"]) speed = 0.0;
 
-            if (delta_t < MIN_DT || delta_t > MAX_DT)
-                continue;
-
-            Eigen::Matrix3d relative_rot = historical_fan.rotation.transpose() * current_rotation;
-            Eigen::AngleAxisd angle_axisd(relative_rot);
-            auto rotate_axis_world = current_rotation * angle_axisd.axis();
-
-            // 用已平滑的转速符号判断方向（抗噪声），转速≈0时用几何判断
-            int sign;
-            if (abs(speed_[0]) > 0.05)
-                sign = (speed_[0] > 0) ? 1 : -1;
-            else
-                sign = (center_xyz.dot(rotate_axis_world) > 0) ? -1 : 1;
-
-            double rotate_speed = sign * (angle_axisd.angle()) / (delta_t / 1e9);
-
-            // 过滤异常值
-            if (abs(rotate_speed) > dictionary["buff_max_v"])
-                continue;
-
-            // 选时间差最接近TARGET_DT的帧
-            uint64_t dt_diff = (delta_t > TARGET_DT) ? (delta_t - TARGET_DT) : (TARGET_DT - delta_t);
-            if (dt_diff < best_dt_diff)
-            {
-                best_dt_diff = dt_diff;
-                best_k = k;
-                best_speed = rotate_speed;
-            }
-        }
-
-        if (best_k != -1)
-        {
-            tracker_.erase(tracker_.begin() + best_k);
-
-            // 变化率限制：单帧转速变化不超过 0.3 rad/s
-            double max_delta = 0.3;
-            double clamped_speed = best_speed;
-            if (speed_[0] != 0.0)
-            {
-                if (best_speed > speed_[0] + max_delta)
-                    clamped_speed = speed_[0] + max_delta;
-                else if (best_speed < speed_[0] - max_delta)
-                    clamped_speed = speed_[0] - max_delta;
-            }
-
-            // EMA平滑：90%旧值 + 10%新值（更稳）
-            speed_[0] = speed_[0] * 0.9 + clamped_speed * 0.1;
-            std::cout << "[INFO] 主目标转速: "
-                      << std::fixed << std::setprecision(2)
-                      << speed_[0]
-                      << " rad/s (" << speed_[0] * 180 / M_PI << " deg/s)" << std::endl;
-        }
-        else
-        {
-            std::cout << "转速计算失败，历史数据不足" << std::endl;
-            speed_[0] = 0.0;
-        }
-
-        // 将当前姿态加入历史
         TrackedFan tracked_fan;
         tracked_fan.timestamp = now;
         tracked_fan.rotation = current_rotation;
         tracker_.push_back(tracked_fan);
+        return speed;
     }
 
     void BuffProcessor::solveResult(VisionData &visiondata, Eigen::Matrix3d &rmat_imu, BuffTaskData &buffdata)

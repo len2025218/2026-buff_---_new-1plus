@@ -82,7 +82,7 @@ namespace buff_processor
         bool processArmors(BuffTaskData &buffdata, MCUData &mcudata, VisionData &visiondata);
         
         void process2DPoints(BuffTaskData &buffdata, Eigen::Matrix3d &rmat_imu);
-        void calculateSpinSpeed(uint64_t now, const Eigen::Matrix3d &current_rotation, BuffTaskData &buffdata);
+        double calculateSpinSpeed(uint64_t now, const Eigen::Matrix3d &current_rotation, const Eigen::Vector3d &position);
         
         // 多目标跟踪相关函数
         int findNearestTracker(const cv::Point2f& center, float max_dist = 50.0f);
