@@ -39,6 +39,7 @@ namespace buff_processor
         uint64_t timestamp;               // 时间戳
         std::deque<double> speed_history; // 速度历史
         float top_y;                       // 5个顶点中最高的y坐标（最小值）
+        cv::Point2f apex[5];               // 最近一次匹配的5个顶点
         int missed_frames;                // 丢失帧数
         bool is_active;                   // 是否活跃
         bool matched_this_frame;          // 本帧是否被匹配到

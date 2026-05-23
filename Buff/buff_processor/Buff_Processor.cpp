@@ -264,7 +264,8 @@ namespace buff_processor
             {
                 if (tracker.id == primary_target_id_)
                 {
-                    // 绘制主目标边框
+                    // 绘制主目标边框：优先匹配实时检测，否则用缓存顶点
+                    bool drawn = false;
                     for (const auto& obj : buffdata.objects)
                     {
                         cv::Point2f obj_center(0, 0);
@@ -279,8 +280,16 @@ namespace buff_processor
                             cv::Scalar color = (obj.cls == 0) ? cv::Scalar{0, 255, 0} : cv::Scalar{255, 255, 255};
                             for (int k = 0; k < 5; k++)
                                 cv::line(buffdata.mat, obj.apex[k], obj.apex[(k+1)%5], color, 1, cv::LINE_AA);
+                            drawn = true;
                             break;
                         }
+                    }
+                    // 未匹配到实时检测时用缓存顶点（跟踪器最后匹配到的位置）
+                    if (!drawn)
+                    {
+                        cv::Scalar color = (tracker.cls == 0) ? cv::Scalar{0, 255, 0} : cv::Scalar{255, 255, 255};
+                        for (int k = 0; k < 5; k++)
+                            cv::line(buffdata.mat, tracker.apex[k], tracker.apex[(k+1)%5], color, 1, cv::LINE_AA);
                     }
 
                     // 更新全局PnP结果
@@ -363,6 +372,9 @@ namespace buff_processor
         tracker.last_cls = tracker.cls;
         tracker.cls = object.cls;
 
+        // 存储顶点坐标
+        for (int j = 0; j < 5; j++) tracker.apex[j] = object.apex[j];
+
         // 更新最高点（5个顶点中y最小值，EMA平滑抗抖动）
         float min_apex_y = object.apex[0].y;
         for (int j = 1; j < 5; j++)
@@ -408,6 +420,7 @@ namespace buff_processor
         tracker.matched_this_frame = false;
         tracker.cls = object.cls;
         tracker.last_cls = object.cls;
+        for (int j = 0; j < 5; j++) tracker.apex[j] = object.apex[j];
 
         target_trackers_.push_back(tracker);
         std::cout << "创建新跟踪器 ID: " << tracker.id << std::endl;
@@ -521,7 +534,14 @@ namespace buff_processor
             Eigen::Matrix3d relative_rot = historical_fan.rotation.transpose() * current_rotation;
             Eigen::AngleAxisd angle_axisd(relative_rot);
             auto rotate_axis_world = current_rotation * angle_axisd.axis();
-            int sign = (center_xyz.dot(rotate_axis_world) > 0) ? -1 : 1;
+
+            // 用已平滑的转速符号判断方向（抗噪声），转速≈0时用几何判断
+            int sign;
+            if (abs(speed_[0]) > 0.05)
+                sign = (speed_[0] > 0) ? 1 : -1;
+            else
+                sign = (center_xyz.dot(rotate_axis_world) > 0) ? -1 : 1;
+
             double rotate_speed = sign * (angle_axisd.angle()) / (delta_t / 1e9);
 
             // 过滤异常值
