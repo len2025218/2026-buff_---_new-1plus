@@ -192,13 +192,9 @@ namespace buff_processor
                 
                 updateTracker(tracker_idx, object, pnp, now);
                 target_trackers_[tracker_idx].matched_this_frame = true;
-
-                // 绘制匹配的目标
-                cv::circle(buffdata.mat, center, 5, {0, 255, 0}, -1);
             }
             else
             {
-                // 匹配失败，创建新跟踪器
                 std::vector<cv::Point2f> points_pic;
                 for (int j = 0; j < 5; j++)
                 {
@@ -208,9 +204,6 @@ namespace buff_processor
                 
                 createNewTracker(object, pnp, now);
                 target_trackers_.back().matched_this_frame = true;
-
-                // 绘制新目标
-                cv::circle(buffdata.mat, center, 5, {255, 0, 0}, -1);
             }
         }
 
@@ -468,14 +461,7 @@ namespace buff_processor
 
     void BuffProcessor::calculateSpinSpeed(uint64_t now, const Eigen::Matrix3d &current_rotation, BuffTaskData &buffdata)
     {
-        // 【关键修复】直接使用已经正确初始化的center_xyz_
-        // 不再访问可能未初始化的pnp_result.tvec
         Eigen::Vector3d center_xyz = center_xyz_;
-        
-        int match_num = 0;
-        int update_num = -1;
-        double min_v = DBL_MAX;
-        int min_last_delta_t = INT_MAX;
 
         // 第一次运行时tracker_为空，直接返回并添加当前姿态
         if (tracker_.empty())
@@ -489,18 +475,22 @@ namespace buff_processor
             return;
         }
 
-        // 最小时间差阈值：0.1s (100ms)，过滤相邻帧PnP噪声
-        const uint64_t MIN_DELTA_T = 1e8; // 100ms in nanoseconds
+        // 固定时间窗口：目标250ms，最小150ms，最大500ms
+        const uint64_t TARGET_DT = 250000000;  // 250ms
+        const uint64_t MIN_DT    = 150000000;  // 150ms
+        const uint64_t MAX_DT    = 500000000;  // 500ms
+
+        int best_k = -1;
+        uint64_t best_dt_diff = UINT64_MAX;
+        double best_speed = 0.0;
 
         for (unsigned int k = 0; k < tracker_.size(); k++)
         {
             TrackedFan &historical_fan = tracker_[k];
-            double delta_t = now - historical_fan.timestamp;
+            uint64_t delta_t = now - historical_fan.timestamp;
 
-            if (delta_t < MIN_DELTA_T)
-            {
+            if (delta_t < MIN_DT || delta_t > MAX_DT)
                 continue;
-            }
 
             Eigen::Matrix3d relative_rot = historical_fan.rotation.transpose() * current_rotation;
             Eigen::AngleAxisd angle_axisd(relative_rot);
@@ -508,26 +498,25 @@ namespace buff_processor
             int sign = (center_xyz.dot(rotate_axis_world) > 0) ? -1 : 1;
             double rotate_speed = sign * (angle_axisd.angle()) / (delta_t / 1e9);
 
-            // 筛选最佳匹配：转速最小且时间差最小
-            if (abs(rotate_speed) <= abs(min_v) && abs(rotate_speed) <= dictionary["buff_max_v"] && delta_t <= min_last_delta_t)
+            // 过滤异常值
+            if (abs(rotate_speed) > dictionary["buff_max_v"])
+                continue;
+
+            // 选时间差最接近TARGET_DT的帧
+            uint64_t dt_diff = (delta_t > TARGET_DT) ? (delta_t - TARGET_DT) : (TARGET_DT - delta_t);
+            if (dt_diff < best_dt_diff)
             {
-                update_num = k;
-                min_v = rotate_speed;
-                min_last_delta_t = delta_t;
+                best_dt_diff = dt_diff;
+                best_k = k;
+                best_speed = rotate_speed;
             }
         }
 
-        // 循环结束后才擦除最佳匹配（修复 erase-in-loop bug）
-        if (min_v != DBL_MAX && update_num != -1)
+        if (best_k != -1)
         {
-            tracker_.erase(tracker_.begin() + update_num);
-            speed_[0] = min_v;
-            match_num = 1;
-        }
-
-        if (match_num > 0)
-        {
-            speed_[0] = speed_[0] / match_num;
+            tracker_.erase(tracker_.begin() + best_k);
+            // EMA平滑：80%旧值 + 20%新值
+            speed_[0] = speed_[0] * 0.8 + best_speed * 0.2;
             std::cout << "[INFO] 主目标转速: "
                       << std::fixed << std::setprecision(2)
                       << speed_[0]

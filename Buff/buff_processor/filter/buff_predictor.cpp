@@ -172,15 +172,17 @@ namespace rm_buff
             }
             else
             {
+                // 计算旋转方向（修复：之前 rotate_sign 始终为 0）
+                rotate_sign = (mean_velocity >= 0) ? 1 : -1;
+
                 ceres::Problem problem;
                 ceres::Solver::Options options;
-                ceres::Solver::Summary summary; // 优化信息
+                ceres::Solver::Summary summary;
                 double phase;
 
                 for (auto target_info : history_info)
                 {
-                    problem.AddResidualBlock( // 向问题中添加误差项
-                                              // 使用自动求导，模板参数：误差类型，输出维度，输入维度，维数要与前面struct中一致
+                    problem.AddResidualBlock(
                         new ceres::AutoDiffCostFunction<CURVE_FITTING_COST_PHASE, 1, 1>(
                             new CURVE_FITTING_COST_PHASE(
                                 (target_info.speed - params_[3]) * rotate_sign,
@@ -189,10 +191,8 @@ namespace rm_buff
                                 params_[1],
                                 params_[3])),
                         new ceres::CauchyLoss(1e1),
-                        &phase // 待估计参数
-                    );
+                        &phase);
                 }
-                // 设置上下限
                 problem.SetParameterUpperBound(&phase, 0, CV_PI);
                 problem.SetParameterLowerBound(&phase, 0, -CV_PI);
 
@@ -203,6 +203,13 @@ namespace rm_buff
                 if (new_rmse < old_rmse && new_rmse <= max_rmse_)
                 {
                     params_[2] = phase;
+                }
+                else if (evalRMSE(params_) > max_rmse_)
+                {
+                    // 模型漂移过大，触发完整重拟合
+                    std::cout << "[预测器] 模型误差过大(" << evalRMSE(params_) 
+                              << " > " << max_rmse_ << ")，重新拟合全部参数" << std::endl;
+                    is_params_confirmed_ = false;
                 }
             }
         }
