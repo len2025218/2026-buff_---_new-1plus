@@ -497,38 +497,22 @@ namespace rm_buff
             }
         }
 
-        // 待击目标筛选策略
+        // 待击目标筛选策略：最多保留2个（大能量机关同时点亮2块装甲模块）
         if (pending_targets.size() > 1)
         {
-            // 按已击概率升序排序（概率越小越优先）
+            // 按待击概率降序排序
             std::sort(pending_targets.begin(), pending_targets.end(),
                       [](const BuffObject &a, const BuffObject &b)
                       {
-                          return a.cls_prob[0] > b.cls_prob[0]; // 比较已击概率
+                          return a.cls_prob[0] > b.cls_prob[0];
                       });
 
-            // for (size_t i = 1; i < pending_targets.size(); ++i)
-            // { // 注意使用 size_t
-            //     const auto &target = pending_targets[i];
-            //     // 绘制五边形（连接5个顶点）
-            //     for (int j = 0; j < 5; ++j)
-            //     {
-            //         cv::line(
-            //             src,
-            //             target.apex[j % 5],       // 当前顶点
-            //             target.apex[(j + 1) % 5], // 下一个顶点
-            //             cv::Scalar(255, 0, 0),    // 绿色表示其他待击目标
-            //             2,                        // 线宽
-            //             cv::LINE_AA);
-            //     }
-            // }
-            // 保留已击概率最小的目标
-            final_objects.push_back(pending_targets[0]);
-
-            // // 调试信息
-            // std::cout << "[筛选] 待击目标数: " << pending_targets.size()
-            //           << " | 最小已击概率: " << pending_targets[0].cls_prob[1]
-            //           << std::endl;
+            // 保留前2个待击目标
+            size_t keep_count = std::min(pending_targets.size(), size_t(2));
+            for (size_t i = 0; i < keep_count; i++)
+            {
+                final_objects.push_back(pending_targets[i]);
+            }
         }
         else if (pending_targets.size() == 1)
         {

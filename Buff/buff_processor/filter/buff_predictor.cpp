@@ -22,6 +22,8 @@ namespace rm_buff
         // std::cout << "mode: " << mode << std::endl;
         if (mode != mode_)
         {
+            std::cout << "[预测器] 模式切换 " << mode_ << " -> " << mode 
+                      << "，清除历史数据" << std::endl;
             history_info.clear();
             particle_filter_->initParam();
             is_params_confirmed_ = false;
@@ -30,6 +32,8 @@ namespace rm_buff
 
         if ((history_info.size() < 1) || (((target.timestamp - history_info.front().timestamp) / 1e9) >= max_timespan_))
         {
+            std::cout << "[预测器] 历史超时或为空(" << history_info.size() 
+                      << "条)，清除数据" << std::endl;
             history_info.clear();
             history_info.push_back(target);
             params_[0] = 0.00;
@@ -161,6 +165,9 @@ namespace rm_buff
                     params_[2] = params_fitting[2];
                     params_[3] = params_fitting[3] * rotate_sign;
                     is_params_confirmed_ = true;
+                    std::cout << "[预测器] 参数确认! a=" << params_[0] 
+                              << " ω=" << params_[1] << " θ=" << params_[2] 
+                              << " b=" << params_[3] << std::endl;
                 }
             }
             else

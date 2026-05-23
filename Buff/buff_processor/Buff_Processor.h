@@ -38,7 +38,7 @@ namespace buff_processor
         double speed;                     // 计算出的转速
         uint64_t timestamp;               // 时间戳
         std::deque<double> speed_history; // 速度历史
-        float avg_center_y;               // 平均中心高度
+        float top_y;                       // 5个顶点中最高的y坐标（最小值）
         int missed_frames;                // 丢失帧数
         bool is_active;                   // 是否活跃
         bool matched_this_frame;          // 本帧是否被匹配到
@@ -84,15 +84,13 @@ namespace buff_processor
         // 多目标跟踪相关函数
         int findNearestTracker(const cv::Point2f& center, float max_dist = 50.0f);
         void updateTracker(int tracker_idx, const rm_buff::BuffObject& object, 
-                          const Eigen::Matrix3d& rotation, 
-                          const Eigen::Vector3d& position_3d,
+                          const coordsolver::PnPInfo& pnp,
                           uint64_t timestamp);
         void createNewTracker(const rm_buff::BuffObject& object,
-                             const Eigen::Matrix3d& rotation,
-                             const Eigen::Vector3d& position_3d,
+                             const coordsolver::PnPInfo& pnp,
                              uint64_t timestamp);
         void calculateTrackerSpeed(TargetTracker& tracker);
-        int selectPrimaryTarget();  // 选择主目标（最高目标）
+        int selectPrimaryTarget(int exclude_id = -1);  // 选择主目标（最高目标，可排除指定ID）
         void cleanupLostTrackers(uint64_t now, double max_age_ns = 2e9);
         
         void solveResult(VisionData &visiondata, Eigen::Matrix3d &rmat_imu, BuffTaskData &buffdata);

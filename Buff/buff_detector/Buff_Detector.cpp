@@ -49,9 +49,7 @@ namespace buff_detector
 
                     if (object.color == enemy)
                     {
-                        drawBuff(object.apex, src, object.cls);
-                        // cv::imshow("大复",src);
-                        // cv::imwrite("output.jpg", src);
+                        // 绘制交给处理器，只画主目标
                         cv::waitKey(1);
                         if (object.cls == 0)
                         {

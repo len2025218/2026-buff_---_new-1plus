@@ -235,11 +235,11 @@ namespace buff_processor
         }
         else
         {
-            // 已有主目标，检查是否还存在
+            // 已有主目标，检查是否还存在且本帧被匹配到
             bool primary_exists = false;
             for (const auto& tracker : target_trackers_)
             {
-                if (tracker.id == primary_target_id_ && tracker.is_active && tracker.missed_frames <= 3)
+                if (tracker.id == primary_target_id_ && tracker.is_active && tracker.matched_this_frame)
                 {
                     primary_exists = true;
                     break;
@@ -249,7 +249,9 @@ namespace buff_processor
             if (!primary_exists)
             {
                 std::cout << "主目标 " << primary_target_id_ << " 丢失，重新选择" << std::endl;
-                primary_target_id_ = selectPrimaryTarget();
+                // 排除旧主目标，避免重复选中
+                int old_id = primary_target_id_;
+                primary_target_id_ = selectPrimaryTarget(old_id);
                 if (primary_target_id_ != -1)
                 {
                     std::cout << "新主目标 ID: " << primary_target_id_ << std::endl;
@@ -264,32 +266,26 @@ namespace buff_processor
             {
                 if (tracker.id == primary_target_id_)
                 {
-                    // 绘制主目标（红色边框）
+                    // 绘制主目标边框
                     for (const auto& obj : buffdata.objects)
                     {
                         cv::Point2f obj_center(0, 0);
-                        for (int k = 0; k < 5; k++)
-                        {
-                            obj_center += obj.apex[k];
-                        }
+                        for (int k = 0; k < 5; k++) obj_center += obj.apex[k];
                         obj_center.x /= 5.0f;
                         obj_center.y /= 5.0f;
-                        
+
                         float dx = obj_center.x - tracker.current_center.x;
                         float dy = obj_center.y - tracker.current_center.y;
-                        if (std::hypot(dx, dy) < 20.0f)
+                        if (std::hypot(dx, dy) < 30.0f)
                         {
-                            // 找到匹配的目标，绘制红色边框
+                            cv::Scalar color = (obj.cls == 0) ? cv::Scalar{0, 255, 0} : cv::Scalar{255, 255, 255};
                             for (int k = 0; k < 5; k++)
-                            {
-                                cv::line(buffdata.mat, obj.apex[k], obj.apex[(k+1)%5], 
-                                        {0, 0, 255}, 2, cv::LINE_AA);
-                            }
+                                cv::line(buffdata.mat, obj.apex[k], obj.apex[(k+1)%5], color, 1, cv::LINE_AA);
                             break;
                         }
                     }
 
-                    // 更新全局PnP结果（完整更新所有字段）
+                    // 更新全局PnP结果
                     pnp_result = tracker.full_pnp_info;
                     center_xyz_ = tracker.position_3d;
 
@@ -365,8 +361,13 @@ namespace buff_processor
         tracker.missed_frames = 0;
         tracker.is_active = true;
 
-        // 更新平均高度（指数移动平均，抗抖动）
-        tracker.avg_center_y = (tracker.avg_center_y * 0.8f) + (center.y * 0.2f);
+        // 更新最高点（5个顶点中y最小值，EMA平滑抗抖动）
+        float min_apex_y = object.apex[0].y;
+        for (int j = 1; j < 5; j++)
+        {
+            if (object.apex[j].y < min_apex_y) min_apex_y = object.apex[j].y;
+        }
+        tracker.top_y = (tracker.top_y * 0.8f) + (min_apex_y * 0.2f);
 
         // 计算速度
         calculateTrackerSpeed(tracker);
@@ -394,7 +395,12 @@ namespace buff_processor
         tracker.position_3d = pnp.armor_cam;
         tracker.timestamp = timestamp;
         tracker.speed = 0.0;
-        tracker.avg_center_y = center.y;
+        float min_apex_y = object.apex[0].y;
+        for (int j = 1; j < 5; j++)
+        {
+            if (object.apex[j].y < min_apex_y) min_apex_y = object.apex[j].y;
+        }
+        tracker.top_y = min_apex_y;
         tracker.missed_frames = 0;
         tracker.is_active = true;
         tracker.matched_this_frame = false;
@@ -418,27 +424,29 @@ namespace buff_processor
     // ==============================================
     // 【核心】选择最高的目标作为主目标
     // ==============================================
-    int BuffProcessor::selectPrimaryTarget()
+    int BuffProcessor::selectPrimaryTarget(int exclude_id)
     {
         if (target_trackers_.empty())
         {
             return -1;
         }
 
-        int highest_idx = 0;
-        float min_y = target_trackers_[0].avg_center_y;
+        int highest_idx = -1;
+        float min_y = std::numeric_limits<float>::max();
 
-        // 寻找y坐标最小（最高）的活跃目标
-        for (size_t i = 1; i < target_trackers_.size(); i++)
+        // 寻找top_y最小（5个顶点中最高）的活跃且本帧匹配到的目标
+        for (size_t i = 0; i < target_trackers_.size(); i++)
         {
-            if (target_trackers_[i].is_active && target_trackers_[i].avg_center_y < min_y)
+            if (target_trackers_[i].id == exclude_id) continue;
+            if (target_trackers_[i].is_active && target_trackers_[i].matched_this_frame
+                && target_trackers_[i].top_y < min_y)
             {
-                min_y = target_trackers_[i].avg_center_y;
+                min_y = target_trackers_[i].top_y;
                 highest_idx = i;
             }
         }
 
-        return target_trackers_[highest_idx].id;
+        return (highest_idx != -1) ? target_trackers_[highest_idx].id : -1;
     }
 
     void BuffProcessor::cleanupLostTrackers(uint64_t now, double max_age_ns)
@@ -481,14 +489,16 @@ namespace buff_processor
             return;
         }
 
+        // 最小时间差阈值：0.1s (100ms)，过滤相邻帧PnP噪声
+        const uint64_t MIN_DELTA_T = 1e8; // 100ms in nanoseconds
+
         for (unsigned int k = 0; k < tracker_.size(); k++)
         {
             TrackedFan &historical_fan = tracker_[k];
             double delta_t = now - historical_fan.timestamp;
 
-            if (delta_t == 0)
+            if (delta_t < MIN_DELTA_T)
             {
-                std::cout << "时间差为零跳过" << std::endl;
                 continue;
             }
 
@@ -498,22 +508,21 @@ namespace buff_processor
             int sign = (center_xyz.dot(rotate_axis_world) > 0) ? -1 : 1;
             double rotate_speed = sign * (angle_axisd.angle()) / (delta_t / 1e9);
 
+            // 筛选最佳匹配：转速最小且时间差最小
             if (abs(rotate_speed) <= abs(min_v) && abs(rotate_speed) <= dictionary["buff_max_v"] && delta_t <= min_last_delta_t)
             {
                 update_num = k;
                 min_v = rotate_speed;
                 min_last_delta_t = delta_t;
             }
+        }
 
-            if (min_v != DBL_MAX && update_num != -1)
-            {
-                tracker_.erase(tracker_.begin() + update_num);
-                speed_[0] += min_v;
-                match_num++;
-                // 重置，防止重复处理
-                min_v = DBL_MAX;
-                update_num = -1;
-            }
+        // 循环结束后才擦除最佳匹配（修复 erase-in-loop bug）
+        if (min_v != DBL_MAX && update_num != -1)
+        {
+            tracker_.erase(tracker_.begin() + update_num);
+            speed_[0] = min_v;
+            match_num = 1;
         }
 
         if (match_num > 0)
