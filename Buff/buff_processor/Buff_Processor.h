@@ -42,6 +42,8 @@ namespace buff_processor
         int missed_frames;                // 丢失帧数
         bool is_active;                   // 是否活跃
         bool matched_this_frame;          // 本帧是否被匹配到
+        int cls;                          // 激活状态: 0=待击, 1=已击
+        int last_cls;                     // 上一帧激活状态
     };
 
     class BuffProcessor
@@ -91,6 +93,7 @@ namespace buff_processor
                              uint64_t timestamp);
         void calculateTrackerSpeed(TargetTracker& tracker);
         int selectPrimaryTarget(int exclude_id = -1);  // 选择主目标（最高目标，可排除指定ID）
+        bool detectRerandomize();   // 检测是否发生重随机点亮
         void cleanupLostTrackers(uint64_t now, double max_age_ns = 2e9);
         
         void solveResult(VisionData &visiondata, Eigen::Matrix3d &rmat_imu, BuffTaskData &buffdata);

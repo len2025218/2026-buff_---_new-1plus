@@ -216,38 +216,43 @@ namespace buff_processor
             }
         }
 
-        // 步骤5：选择主目标（核心逻辑）
+        // 步骤5：锁定主目标（优先选最高，锁定后仅在重随机或连续丢失时切换）
         if (primary_target_id_ == -1)
         {
-            // 没有主目标，选择最高的目标
             primary_target_id_ = selectPrimaryTarget();
             if (primary_target_id_ != -1)
             {
-                std::cout << "选定新主目标 ID: " << primary_target_id_ << std::endl;
+                std::cout << "[锁定] 选定主目标 ID: " << primary_target_id_ << std::endl;
             }
         }
         else
         {
-            // 已有主目标，检查是否还存在且本帧被匹配到
-            bool primary_exists = false;
+            // 检测重随机点亮
+            bool rerandomized = detectRerandomize();
+
+            // 检查主目标是否仍存活（允许连续丢失2帧）
+            bool primary_alive = false;
             for (const auto& tracker : target_trackers_)
             {
-                if (tracker.id == primary_target_id_ && tracker.is_active && tracker.matched_this_frame)
+                if (tracker.id == primary_target_id_ && tracker.is_active && tracker.missed_frames <= 2)
                 {
-                    primary_exists = true;
+                    primary_alive = true;
                     break;
                 }
             }
 
-            if (!primary_exists)
+            if (rerandomized || !primary_alive)
             {
-                std::cout << "主目标 " << primary_target_id_ << " 丢失，重新选择" << std::endl;
-                // 排除旧主目标，避免重复选中
+                if (rerandomized)
+                    std::cout << "[重随机] 装甲模块重随机点亮，切换目标" << std::endl;
+                else
+                    std::cout << "[丢失] 主目标 " << primary_target_id_ << " 连续丢失，切换目标" << std::endl;
+
                 int old_id = primary_target_id_;
                 primary_target_id_ = selectPrimaryTarget(old_id);
                 if (primary_target_id_ != -1)
                 {
-                    std::cout << "新主目标 ID: " << primary_target_id_ << std::endl;
+                    std::cout << "[锁定] 新主目标 ID: " << primary_target_id_ << std::endl;
                 }
             }
         }
@@ -354,6 +359,10 @@ namespace buff_processor
         tracker.missed_frames = 0;
         tracker.is_active = true;
 
+        // 记录激活状态变化
+        tracker.last_cls = tracker.cls;
+        tracker.cls = object.cls;
+
         // 更新最高点（5个顶点中y最小值，EMA平滑抗抖动）
         float min_apex_y = object.apex[0].y;
         for (int j = 1; j < 5; j++)
@@ -397,6 +406,8 @@ namespace buff_processor
         tracker.missed_frames = 0;
         tracker.is_active = true;
         tracker.matched_this_frame = false;
+        tracker.cls = object.cls;
+        tracker.last_cls = object.cls;
 
         target_trackers_.push_back(tracker);
         std::cout << "创建新跟踪器 ID: " << tracker.id << std::endl;
@@ -440,6 +451,21 @@ namespace buff_processor
         }
 
         return (highest_idx != -1) ? target_trackers_[highest_idx].id : -1;
+    }
+
+    bool BuffProcessor::detectRerandomize()
+    {
+        for (const auto& tracker : target_trackers_)
+        {
+            if (tracker.is_active && tracker.matched_this_frame
+                && tracker.cls != tracker.last_cls)
+            {
+                std::cout << "[重随机检测] 跟踪器 " << tracker.id
+                          << " cls: " << tracker.last_cls << " -> " << tracker.cls << std::endl;
+                return true;
+            }
+        }
+        return false;
     }
 
     void BuffProcessor::cleanupLostTrackers(uint64_t now, double max_age_ns)
@@ -515,8 +541,20 @@ namespace buff_processor
         if (best_k != -1)
         {
             tracker_.erase(tracker_.begin() + best_k);
-            // EMA平滑：80%旧值 + 20%新值
-            speed_[0] = speed_[0] * 0.8 + best_speed * 0.2;
+
+            // 变化率限制：单帧转速变化不超过 0.3 rad/s
+            double max_delta = 0.3;
+            double clamped_speed = best_speed;
+            if (speed_[0] != 0.0)
+            {
+                if (best_speed > speed_[0] + max_delta)
+                    clamped_speed = speed_[0] + max_delta;
+                else if (best_speed < speed_[0] - max_delta)
+                    clamped_speed = speed_[0] - max_delta;
+            }
+
+            // EMA平滑：90%旧值 + 10%新值（更稳）
+            speed_[0] = speed_[0] * 0.9 + clamped_speed * 0.1;
             std::cout << "[INFO] 主目标转速: "
                       << std::fixed << std::setprecision(2)
                       << speed_[0]
